@@ -84,13 +84,14 @@ camera_on
 relay relay "rtmps://yt:1936/live2/$KEY" -v $P-state:/state -e SLATE_TEXT="$TEXT"
 
 # What YouTube receives: "checksum brightness" of the next keyframe, or nothing within 10 s.
+# ffmpeg sometimes prints the brightness of the keyframe after it too: only the first one counts.
 frame() {
 	local out md5
 	out=$(docker exec $P-yt timeout 10 ffmpeg -hide_banner -nostdin -loglevel error -rtsp_transport tcp -skip_frame nokey \
 		-i "rtsp://127.0.0.1:8554/live2/${1:-$KEY}" -map 0:v:0 -frames:v 1 \
 		-vf signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=- -f md5 - 2>/dev/null) || true
 	md5=$(sed -n 's/^MD5=//p' <<<"$out")
-	[ -n "$md5" ] && echo "$md5 $(sed -n 's/^lavfi.signalstats.YAVG=\([0-9]*\).*/\1/p' <<<"$out")"
+	[ -n "$md5" ] && echo "$md5 $(sed -n '/^lavfi.signalstats.YAVG=/{s/.*=\([0-9]*\).*/\1/p;q}' <<<"$out")"
 	return 0
 }
 # Live: two keyframes differ. The slate: two keyframes are the same picture, and not a black one.
