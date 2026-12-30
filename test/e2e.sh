@@ -31,7 +31,7 @@ cleanup() {
 		docker logs $P-yt 2>&1 | tail -n 20 || true
 	fi
 	[ -n "${WATCHER:-}" ] && kill "$WATCHER" 2>/dev/null
-	docker rm -f $P-relay $P-pub $P-cam $P-yt $P-tls1 $P-tls2 >/dev/null 2>&1 || true
+	docker rm -f $P-relay $P-pub $P-cam $P-yt $P-tls1 $P-tls2 $P-tls3 >/dev/null 2>&1 || true
 	docker network rm $P >/dev/null 2>&1 || true
 	docker volume rm $P-state >/dev/null 2>&1 || true
 	rm -rf "$TMP"
@@ -40,7 +40,7 @@ cleanup() {
 trap cleanup EXIT
 
 # An interrupted run can leave things behind that would change this one: a stale outage on the state volume, say.
-docker rm -f $P-relay $P-pub $P-cam $P-yt $P-tls1 $P-tls2 >/dev/null 2>&1 || true
+docker rm -f $P-relay $P-pub $P-cam $P-yt $P-tls1 $P-tls2 $P-tls3 >/dev/null 2>&1 || true
 docker network rm $P >/dev/null 2>&1 || true
 docker volume rm $P-state >/dev/null 2>&1 || true
 
@@ -151,6 +151,10 @@ for n in 1 2; do
 done
 docker rm -f $P-tls1 $P-tls2 >/dev/null
 log "ok: both refused to publish"
+relay tls3 "rtmps://$NET.20:1936/live2/$KEY-3" -e TLS_VERIFY=0 -e CA_FILE=/etc/ssl/certs/ca-certificates.crt
+got_tls3() { [ -n "$(frame "$KEY-3")" ]; }
+within 40 "with TLS_VERIFY=0, neither matters" got_tls3
+docker rm -f $P-tls3 >/dev/null
 live || fail "the relay was disturbed"
 
 step "the camera's stream disappears (404) for longer than SLATE_AFTER"
